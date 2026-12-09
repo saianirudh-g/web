@@ -1602,6 +1602,53 @@ body.resume-view-open {overflow:hidden;}
 }
 
 </style>
+<style>
+/* Portfolio private chat: isolated from the existing navigation and page styles. */
+#navLinks .pc-chat-link{width:100%;display:flex;align-items:center;gap:10px;padding:11px 13px;text-align:left;border:1px solid rgba(34,211,238,.28);border-radius:10px;background:rgba(34,211,238,.10);color:#dbeafe;font-size:.88rem;font-weight:600;cursor:pointer}
+#navLinks .pc-chat-link:hover{background:rgba(34,211,238,.2);color:#fff}
+#pcDialog{box-sizing:border-box;width:min(860px,calc(100% - 28px));height:min(760px,calc(100dvh - 32px));max-width:none;max-height:none;margin:auto;padding:0;overflow:hidden;border:1px solid #bdd8e9;border-radius:24px;background:#f4faff;color:#17324d;box-shadow:0 28px 90px #04172b66;font-family:inherit}
+#pcDialog:not([open]),#pcDialog [hidden]{display:none!important}
+#pcDialog::backdrop{background:#061731b0;backdrop-filter:blur(5px)}
+#pcDialog .pc-shell{height:100%;display:flex;flex-direction:column;min-height:0}
+#pcDialog .pc-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 20px;background:#061731;color:#fff;flex-shrink:0}
+#pcDialog .pc-top strong{display:block;font-size:1.1rem;letter-spacing:-.02em}
+#pcDialog .pc-top small{color:#b7d7eb;font-size:.76rem}
+#pcDialog button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid #c3dce9;background:white;color:#17324d;padding:8px 11px;font-size:.82rem;font-weight:600}
+#pcDialog button:disabled{opacity:.5;cursor:not-allowed}
+#pcDialog .pc-close{background:#ffffff12;border-color:#ffffff38;color:#fff;font-size:1.2rem;width:40px;height:40px;padding:0}
+#pcDialog .pc-account{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid #d4e6f0;background:#fff;flex-shrink:0}
+#pcDialog .pc-account-text{flex:1;min-width:130px;font-size:.79rem;overflow-wrap:anywhere}
+#pcDialog .pc-status{padding:6px 16px;color:#3a6179;font-size:.74rem;min-height:29px;border-bottom:1px solid #d4e6f0;overflow-wrap:anywhere;flex-shrink:0}
+#pcDialog .pc-status[data-error=true]{color:#a31b3e;background:#fff0f4}
+#pcDialog .pc-main{display:flex;flex:1;min-height:0;overflow:hidden}
+#pcDialog .pc-inbox{width:245px;flex-shrink:0;overflow:auto;border-right:1px solid #d4e6f0;background:#e9f4fc;padding:12px}
+#pcDialog .pc-inbox h3{margin:0 0 10px;font-size:.92rem}
+#pcDialog .pc-thread-list{display:grid;gap:8px}
+#pcDialog .pc-thread{display:block;width:100%;text-align:left;overflow-wrap:anywhere}
+#pcDialog .pc-thread[aria-pressed=true]{background:#d5effc;border-color:#087e9f}
+#pcDialog .pc-thread small{display:block;color:#506a81;font-size:.72rem;font-weight:400;margin-top:3px}
+#pcDialog .pc-conversation{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
+#pcDialog .pc-conversation-head{padding:10px 16px;background:white;border-bottom:1px solid #d4e6f0;font-size:.84rem;font-weight:600;overflow-wrap:anywhere}
+#pcDialog .pc-messages{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:16px;background:linear-gradient(145deg,#f4faff,#e6f3fd);overscroll-behavior:contain}
+#pcDialog .pc-empty{margin:auto;text-align:center;color:#506a81;font-size:.85rem;max-width:310px}
+#pcDialog .pc-bubble{max-width:85%;width:fit-content;align-self:flex-start;background:#fff;border:1px solid #cfe1ec;border-radius:15px 15px 15px 4px;padding:10px 12px;color:#17324d;overflow-wrap:anywhere}
+#pcDialog .pc-bubble.mine{align-self:flex-end;background:#d4effc;border-color:#b5ddec;border-radius:15px 15px 4px 15px}
+#pcDialog .pc-bubble .pc-who{display:block;font-weight:700;font-size:.73rem;color:#075985;margin-bottom:4px}
+#pcDialog .pc-bubble p{margin:0;white-space:pre-wrap;font-size:.88rem;line-height:1.55}
+#pcDialog .pc-bubble time{display:block;margin-top:5px;font-size:.65rem;color:#506a81;text-align:right}
+#pcDialog .pc-bubble img{max-width:min(300px,100%);max-height:270px;border-radius:10px;object-fit:contain;margin:5px 0;background:#edf6fd}
+#pcDialog .pc-image-link{display:block;color:#075985;font-size:.72rem;margin-top:3px}
+#pcDialog .pc-compose{padding:10px 14px 12px;background:#fff;border-top:1px solid #d4e6f0;flex-shrink:0}
+#pcDialog .pc-compose-row{display:flex;gap:8px;align-items:flex-end}
+#pcDialog textarea{flex:1;min-width:0;resize:none;max-height:95px;min-height:46px;border:1px solid #b9d7e7;border-radius:12px;padding:10px;color:#17324d;background:#f8fcff;font:inherit;font-size:.86rem}
+#pcDialog .pc-send{background:#087e9f;color:white;border-color:#087e9f;min-height:46px}
+#pcDialog .pc-attach{min-height:46px;min-width:43px;font-size:1.05rem}
+#pcDialog .pc-preview{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:.73rem;color:#506a81}
+#pcDialog .pc-preview img{width:55px;height:48px;object-fit:cover;border-radius:7px}
+#pcDialog .pc-note{font-size:.68rem;color:#506a81;margin:6px 0 0;line-height:1.4}
+#pcDialog .pc-older{align-self:center;font-size:.72rem}
+@media(max-width:620px){#pcDialog{width:100%;height:100dvh;max-height:100dvh;border-radius:0;border:0}#pcDialog .pc-top{padding:calc(12px + env(safe-area-inset-top,0px)) 13px 12px}#pcDialog .pc-main{flex-direction:column}#pcDialog .pc-inbox{width:100%;max-height:135px;border-right:0;border-bottom:1px solid #d4e6f0;padding:8px}#pcDialog .pc-thread-list{display:flex;overflow-x:auto}#pcDialog .pc-thread{width:155px;flex:0 0 155px}#pcDialog .pc-inbox h3{margin-bottom:6px}#pcDialog .pc-messages{padding:10px}#pcDialog .pc-compose{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}#pcDialog .pc-bubble{max-width:92%}#pcDialog .pc-account{padding:8px 10px}#pcDialog textarea{font-size:16px}}
+</style>
 </head>
 <body>
 <!-- BACKGROUND -->
@@ -1643,6 +1690,7 @@ body.resume-view-open {overflow:hidden;}
 <a data-tab="highlights" href="#highlights">Highlights</a>
 <a data-tab="contact" href="#contact">Contact</a>
 <a data-tab="reviews" href="#reviews">Rate</a>
+<button type="button" class="pc-chat-link" id="pcOpen" aria-haspopup="dialog" aria-controls="pcDialog" aria-expanded="false"><i class="fa-solid fa-comments" aria-hidden="true"></i> Chat</button>
 </div>
 </nav>
 </header>
@@ -4830,6 +4878,80 @@ run();
     if(e.key==='Tab'&&!modal.hidden){const controls=[closeButton,openTab,download];const first=controls[0],last=controls[controls.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
   });
 })();
+</script>
+<!-- Private chat is global, outside all tab-page sections. -->
+<dialog id="pcDialog" aria-labelledby="pcTitle">
+  <div class="pc-shell">
+    <div class="pc-top"><div><strong id="pcTitle"><i class="fa-solid fa-comments" aria-hidden="true"></i> Portfolio Chat</strong><small>Messages with Sai Anirudh</small></div><button type="button" id="pcClose" class="pc-close" aria-label="Close chat">&times;</button></div>
+    <div class="pc-account"><span class="pc-account-text" id="pcAccount">Connecting to chat…</span><button type="button" id="pcGoogle" disabled><i class="fa-brands fa-google" aria-hidden="true"></i> Sign in with Google</button><button type="button" id="pcLogout" hidden>Sign out</button></div>
+    <div class="pc-status" id="pcStatus" role="status" aria-live="polite">Connecting to chat service…</div>
+    <div class="pc-main">
+      <aside class="pc-inbox" id="pcInbox" hidden><h3>Visitor inbox</h3><div class="pc-thread-list" id="pcThreads"></div><button type="button" id="pcMoreThreads" hidden>Load more</button></aside>
+      <div class="pc-conversation">
+        <div id="pcConversation" class="pc-conversation-head">Private conversation</div>
+        <div class="pc-messages" id="pcMessages" role="log" aria-label="Chat messages" aria-live="polite"><p class="pc-empty">Connecting…</p></div>
+        <form class="pc-compose" id="pcForm">
+          <div id="pcPreview" class="pc-preview" hidden><img id="pcPreviewImg" alt="Selected image preview"/><span>Image ready to send</span><button id="pcRemove" type="button" aria-label="Remove attachment">Remove</button></div>
+          <div class="pc-compose-row"><input id="pcFile" type="file" accept="image/jpeg,image/png,image/webp" hidden/><button type="button" id="pcAttach" class="pc-attach" aria-label="Attach image" title="Attach image" disabled><i class="fa-solid fa-paperclip" aria-hidden="true"></i></button><textarea id="pcText" rows="2" maxlength="2000" placeholder="Type a message…" aria-label="Message" disabled></textarea><button type="submit" id="pcSend" class="pc-send" disabled><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send</button></div>
+          <p class="pc-note">Private to your account and the site owner. Images are compressed; do not send sensitive information. Sign in before chatting to sync across devices.</p>
+        </form>
+      </div>
+    </div>
+  </div>
+</dialog>
+<script>
+/* Opening is independent of Firebase: connection errors remain visible in the dialog. */
+(()=>{const d=document.getElementById('pcDialog'),b=document.getElementById('pcOpen'),c=document.getElementById('pcClose');
+ b.addEventListener('click',()=>{const m=document.getElementById('menuBtn');if(m.getAttribute('aria-expanded')==='true')m.click();if(!d.open)d.showModal();b.setAttribute('aria-expanded','true');d.dispatchEvent(new Event('pc-open'));});
+ c.addEventListener('click',()=>d.close());d.addEventListener('click',e=>{if(e.target===d)d.close();});d.addEventListener('close',()=>{b.setAttribute('aria-expanded','false');document.getElementById('menuBtn').focus();});
+})();
+</script>
+
+<script type="module">
+/* Private real-time chat. A named Firebase app keeps chat sign-in separate from visitor counting. */
+const $=id=>document.getElementById(id);
+const dialog=$('pcDialog'), status=$('pcStatus'), list=$('pcMessages'), text=$('pcText'), file=$('pcFile');
+const OWNER_EMAIL='saianirudh.kefp2@gmail.com'; // Must match database rules.
+const ROOT='portfolioChatV1';
+const CHAT_CONFIG={
+  apiKey:'AIzaSyAlSNEwnnv_--ij0zMsYBFTphDMs0cpwjQ',
+  authDomain:'my-visitors-count.firebaseapp.com',
+  databaseURL:'https://my-visitors-count-default-rtdb.firebaseio.com',
+  projectId:'my-visitors-count',
+  storageBucket:'my-visitors-count.firebasestorage.app',
+  messagingSenderId:'745673976497',
+  appId:'1:745673976497:web:2d512d517d08cc55ec9090',
+  measurementId:'G-299RE69KXP'
+};
+const IMAGE_LIMIT=350000, PAGE=50;
+let user=null, owner=false, connected=false, ready=false, busy=false, switching=false, processing=false, imageData='', thread=null, stopMessages=null, stopInbox=null, authEpoch=0, messageLimit=PAGE, inboxLimit=PAGE, messageReady=false, started=false;
+let app,auth,db,api;
+function say(message,error=false){status.textContent=message;status.dataset.error=String(error);}
+function errorMessage(e){return e?.code||e?.message||'Unknown error';}
+function canSend(){return !!(ready&&connected&&user&&thread&&messageReady&&!busy&&!switching&&!processing);}
+function controls(){const active=canSend();text.disabled=!active;$('pcAttach').disabled=!active;$('pcSend').disabled=!active||(!text.value.trim()&&!imageData);$('pcGoogle').disabled=!ready||switching||busy||processing;$('pcLogout').disabled=switching||busy||processing;$('pcRemove').disabled=busy;}
+function normalStatus(){if(!ready||switching||busy||processing)return;say(connected?(messageReady?'Connected — real-time messaging.':owner&&!thread?'Connected — select a conversation.':'Loading conversation…'):'Offline — reconnect to send.');}
+function empty(message){const p=document.createElement('p');p.className='pc-empty';p.textContent=message;list.replaceChildren(p);}
+function clearImage(){imageData='';file.value='';$('pcPreviewImg').removeAttribute('src');$('pcPreview').hidden=true;controls();}
+function resetDraft(){text.value='';clearImage();}
+function when(value){return Number.isFinite(value)?new Date(value).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Sending…';}
+function el(tag,cls,content){const node=document.createElement(tag);if(cls)node.className=cls;if(content!==undefined)node.textContent=content;return node;}
+function renderMessages(snapshot){const entries=[];snapshot.forEach(item=>entries.push(item.val()));const nearBottom=list.scrollHeight-list.scrollTop-list.clientHeight<90;const previousHeight=list.scrollHeight;const frag=document.createDocumentFragment();if(entries.length>=messageLimit){const more=el('button','pc-older','Load earlier messages');more.type='button';more.onclick=()=>{messageLimit+=PAGE;subscribeMessages(true);};frag.append(more);}if(!entries.length)frag.append(el('p','pc-empty',owner?'No messages yet.':'Welcome! Send Sai a message or an image here.'));for(const m of entries){if(!m||!['owner','visitor'].includes(m.role))continue;const mine=m.sender===user?.uid;const bubble=el('div','pc-bubble'+(mine?' mine':''));bubble.append(el('span','pc-who',mine?'You':m.role==='owner'?'Sai Anirudh':'Visitor'));if(typeof m.text==='string'&&m.text)bubble.append(el('p','',m.text));if(typeof m.image==='string'&&m.image.length<=IMAGE_LIMIT&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.image)){const img=el('img');img.src=m.image;img.alt='Image shared in chat';const link=el('a','pc-image-link','Save image');link.href=m.image;link.download='portfolio-chat-image.jpg';bubble.append(img,link);}bubble.append(el('time','',when(m.at)));frag.append(bubble);}list.replaceChildren(frag);return {nearBottom,previousHeight};}
+function subscribeMessages(earlier=false){stopMessages?.();stopMessages=null;messageReady=false;controls();if(!thread||!user)return;const selected=thread,epoch=authEpoch;let first=true;stopMessages=api.onValue(api.query(api.ref(db,`${ROOT}/messages/${selected}`),api.orderByKey(),api.limitToLast(messageLimit)),snap=>{if(epoch!==authEpoch||thread!==selected)return;const {nearBottom,previousHeight}=renderMessages(snap);if(first&&earlier)list.scrollTop=Math.max(0,list.scrollHeight-previousHeight);else if(first||nearBottom)list.scrollTop=list.scrollHeight;first=false;messageReady=true;normalStatus();controls();},e=>{if(epoch!==authEpoch||thread!==selected)return;messageReady=false;empty('Conversation unavailable.');say(`Chat read failed: ${errorMessage(e)}. Check Firebase chat rules.`,true);controls();});}
+function chooseThread(uid,force=false){if(thread===uid)return;if(!force&&(busy||processing||switching))return;if(!force&&(text.value.trim()||imageData)&&!confirm('Discard your unsent draft and switch conversations?'))return;thread=uid;resetDraft();messageLimit=PAGE;messageReady=false;$('pcConversation').textContent=owner?`Visitor · ${uid.slice(0,10)}`:'Private conversation with Sai';for(const b of $('pcThreads').querySelectorAll('button[data-uid]'))b.setAttribute('aria-pressed',String(b.dataset.uid===uid));empty('Loading messages…');subscribeMessages();controls();}
+function subscribeInbox(){stopInbox?.();const epoch=authEpoch;stopInbox=api.onValue(api.query(api.ref(db,`${ROOT}/inbox`),api.orderByChild('lastAt'),api.limitToLast(inboxLimit)),snap=>{if(epoch!==authEpoch||!owner)return;const entries=[];snap.forEach(s=>entries.push([s.key,s.val()]));entries.reverse();const frag=document.createDocumentFragment();for(const [uid,m] of entries){const b=el('button','pc-thread');b.type='button';b.dataset.uid=uid;b.setAttribute('aria-pressed',String(uid===thread));b.append(el('span','','Visitor · '+uid.slice(0,10)),el('small','',(m.lastRole==='visitor'?'Visitor message':'Your reply')+' · '+when(m.lastAt)));b.onclick=()=>chooseThread(uid);frag.append(b);}if(!entries.length)frag.append(el('p','pc-note','No conversations yet.'));$('pcThreads').replaceChildren(frag);$('pcMoreThreads').hidden=entries.length<inboxLimit;},e=>{if(epoch===authEpoch)say(`Inbox read failed: ${errorMessage(e)}. Check Firebase chat rules.`,true);});}
+async function applyUser(next){const epoch=++authEpoch;stopMessages?.();stopInbox?.();stopMessages=stopInbox=null;thread=null;messageReady=false;user=null;owner=false;ready=false;resetDraft();$('pcInbox').hidden=true;$('pcThreads').replaceChildren();$('pcLogout').hidden=true;$('pcGoogle').hidden=false;controls();if(!next){$('pcAccount').textContent='Connecting guest account…';empty('Connecting…');return;}try{const token=await next.getIdTokenResult();if(epoch!==authEpoch)return;user=next;owner=token.claims.email===OWNER_EMAIL&&token.claims.email_verified===true&&token.signInProvider==='google.com';ready=true;$('pcAccount').textContent=owner?'Owner inbox · '+OWNER_EMAIL:next.isAnonymous?'Guest · this browser only':`Signed in · ${next.displayName||next.email||'Google account'}`;$('pcGoogle').hidden=!next.isAnonymous;$('pcLogout').hidden=next.isAnonymous;$('pcInbox').hidden=!owner;if(owner){$('pcConversation').textContent='Owner inbox';empty('Select a visitor conversation to read and reply.');inboxLimit=PAGE;subscribeInbox();}else{chooseThread(next.uid,true);}normalStatus();controls();}catch(e){if(epoch!==authEpoch)return;say(`Account verification failed: ${errorMessage(e)}`,true);controls();}}
+async function start(){if(started)return;started=true;try{const base='https://www.gstatic.com/firebasejs/12.19.0/';const [a,b,c]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-database.js')]);api={...b,...c};app=a.getApps().find(x=>x.name==='portfolio-private-chat')||a.initializeApp(CHAT_CONFIG,'portfolio-private-chat');auth=b.getAuth(app);db=c.getDatabase(app);await b.setPersistence(auth,b.browserLocalPersistence);await auth.authStateReady();if(!auth.currentUser)await b.signInAnonymously(auth);b.onAuthStateChanged(auth,applyUser,e=>say(`Authentication failed: ${errorMessage(e)}`,true));c.onValue(c.ref(db,'.info/connected'),s=>{connected=s.val()===true;normalStatus();controls();});}catch(e){started=false;say(`Chat connection failed: ${errorMessage(e)}. Reopen chat to retry.`,true);}}
+async function openChat(){await start();}
+dialog.addEventListener('pc-open',openChat);if(dialog.open)openChat();
+$('pcGoogle').onclick=async()=>{if(!ready||switching||busy||processing)return;if((text.value.trim()||imageData)&&!confirm('Discard your unsent draft and sign in?'))return;switching=true;controls();say('Opening Google sign-in…');try{const provider=new api.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await api.signInWithPopup(auth,provider);switching=false;normalStatus();}catch(e){switching=false;say(`Google sign-in failed: ${errorMessage(e)}`,true);}controls();};
+$('pcLogout').onclick=async()=>{if(switching||busy||processing)return;if(!confirm('Sign out of chat? Your messages remain in your Google account.'))return;switching=true;controls();try{await api.signOut(auth);await api.signInAnonymously(auth);switching=false;normalStatus();}catch(e){switching=false;say(`Sign-out failed: ${errorMessage(e)}. Reopen or reload to retry.`,true);}controls();};
+$('pcMoreThreads').onclick=()=>{inboxLimit+=PAGE;subscribeInbox();};text.addEventListener('input',controls);$('pcAttach').onclick=()=>file.click();$('pcRemove').onclick=clearImage;
+async function compress(f){if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>15*1024*1024)throw Error('Choose a JPEG, PNG or WebP under 15 MB.');const url=URL.createObjectURL(f);try{const img=new Image();img.src=url;await img.decode();if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>60000000)throw Error('Image dimensions are too large.');const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');let scale=Math.min(1,1200/Math.max(img.naturalWidth,img.naturalHeight));for(let i=0;i<8;i++){canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);for(const q of [.82,.65,.48,.32]){const data=canvas.toDataURL('image/jpeg',q);if(data.startsWith('data:image/jpeg;base64,')&&data.length<=IMAGE_LIMIT)return data;}scale*=.75;}throw Error('Unable to compress image. Choose a smaller one.');}finally{URL.revokeObjectURL(url);}}
+file.onchange=async()=>{const f=file.files?.[0];if(!f||!canSend())return;const epoch=authEpoch,selected=thread;processing=true;controls();say('Preparing image…');try{const data=await compress(f);if(epoch===authEpoch&&selected===thread){imageData=data;$('pcPreviewImg').src=data;$('pcPreview').hidden=false;}processing=false;normalStatus();}catch(e){processing=false;say(errorMessage(e),true);}file.value='';controls();};
+$('pcForm').onsubmit=async e=>{e.preventDefault();if(!canSend())return;const message=text.value.trim(),image=imageData;if(!message&&!image)return;const uid=thread,epoch=authEpoch;const role=owner?'owner':'visitor';busy=true;controls();say('Sending…');try{const key=api.push(api.ref(db,`${ROOT}/messages/${uid}`)).key;const updates={};updates[`${ROOT}/messages/${uid}/${key}`]={sender:user.uid,role,text:message,image,at:api.serverTimestamp()};updates[`${ROOT}/inbox/${uid}`]={lastAt:api.serverTimestamp(),lastRole:role};await api.update(api.ref(db),updates);if(epoch===authEpoch&&uid===thread){resetDraft();list.scrollTop=list.scrollHeight;say('Message sent.');}}catch(e){say(`Message not sent: ${errorMessage(e)}. Your draft is retained.`,true);}finally{busy=false;controls();}};
+text.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('pcForm').requestSubmit();}});
+controls();
 </script>
 </body>
 </html>
