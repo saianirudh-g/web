@@ -4890,23 +4890,21 @@ run();
   });
 })();
 </script>
-<!-- Private chat is global, outside all tab-page sections. -->
+<!-- Global public chat, outside all tab-page sections. -->
 <dialog id="pcDialog" aria-labelledby="pcTitle">
   <div class="pc-shell">
-    <div class="pc-top"><div><strong id="pcTitle"><i class="fa-solid fa-comments" aria-hidden="true"></i> Portfolio Chat</strong><small>Messages with Sai Anirudh</small></div><button type="button" id="pcClose" class="pc-close" aria-label="Close chat">&times;</button></div>
-    <div class="pc-account"><span class="pc-account-text" id="pcAccount">Connecting to chat…</span><button type="button" id="pcGoogle" disabled><i class="fa-brands fa-google" aria-hidden="true"></i> Sign in with Google</button><button type="button" id="pcLogout" hidden>Sign out</button></div>
+    <div class="pc-top"><div><strong id="pcTitle"><i class="fa-solid fa-comments" aria-hidden="true"></i> Portfolio Chat</strong><small>Public room · shared across devices</small></div><button type="button" id="pcClose" class="pc-close" aria-label="Close chat">&times;</button></div>
+    <div class="pc-account"><span class="pc-account-text" id="pcAccount">Connecting…</span><span>Public chat — everyone can read</span></div>
     <div class="pc-status" id="pcStatus" role="status" aria-live="polite">Connecting to chat service…</div>
     <div class="pc-main">
-      <aside class="pc-inbox" id="pcInbox" hidden><h3>Visitor inbox</h3><div class="pc-thread-list" id="pcThreads"></div><button type="button" id="pcMoreThreads" hidden>Load more</button></aside>
       <div class="pc-conversation">
-        <div id="pcConversation" class="pc-conversation-head">Private conversation</div>
+        <div id="pcConversation" class="pc-conversation-head">Global conversation</div>
         <div class="pc-messages" id="pcMessages" role="log" aria-label="Chat messages" aria-live="polite"><p class="pc-empty">Connecting…</p></div>
         <form class="pc-compose" id="pcForm">
           <div id="pcEditBar" class="pc-editbar" hidden><span><i class="fa-solid fa-pen" aria-hidden="true"></i> Editing your message</span><button id="pcCancelEdit" type="button">Cancel</button></div>
           <div id="pcPreview" class="pc-preview" hidden><img id="pcPreviewImg" alt="Selected image preview" hidden/><i id="pcPreviewPdf" class="fa-solid fa-file-pdf" aria-hidden="true" hidden></i><span id="pcPreviewLabel"></span><button id="pcRemove" type="button" aria-label="Remove attachment">Remove</button></div>
-          <progress id="pcUploadProgress" class="pc-upload-progress" max="100" value="0" aria-label="PDF upload progress" hidden></progress>
-          <div class="pc-compose-row"><input id="pcFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" hidden/><button type="button" id="pcAttach" class="pc-attach" aria-label="Attach image or PDF" title="Attach image or PDF (up to 50 MB)" disabled><i class="fa-solid fa-paperclip" aria-hidden="true"></i></button><textarea id="pcText" rows="2" maxlength="2000" placeholder="Type a message…" aria-label="Message" disabled></textarea><button type="submit" id="pcSend" class="pc-send" disabled><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send</button></div>
-          <p class="pc-note">Private to your account and the site owner. Images are compressed. PDF files up to 50 MB require Google sign-in to send. Edit or delete your own messages. Do not send sensitive information.</p>
+          <div class="pc-compose-row"><input id="pcFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" hidden/><button type="button" id="pcAttach" class="pc-attach" aria-label="Attach image or PDF" title="Attach image or PDF (up to 10 MB)" disabled><i class="fa-solid fa-paperclip" aria-hidden="true"></i></button><textarea id="pcText" rows="2" maxlength="2000" placeholder="Type a message…" aria-label="Message" disabled></textarea><button type="submit" id="pcSend" class="pc-send" disabled><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send</button></div>
+          <p class="pc-note">Public: everyone can see messages and download attachments. Images are compressed; PDFs up to 10 MB. Edit/delete your own messages from this browser. Never share private information.</p>
         </form>
       </div>
     </div>
@@ -4921,11 +4919,10 @@ run();
 </script>
 
 <script type="module">
-/* Private real-time chat. A named Firebase app keeps chat sign-in separate from visitor counting. */
+/* Public real-time room. Automatic anonymous authentication protects message ownership. */
 const $=id=>document.getElementById(id);
 const dialog=$('pcDialog'), status=$('pcStatus'), list=$('pcMessages'), text=$('pcText'), file=$('pcFile');
-const OWNER_EMAIL='saianirudh.kefp2@gmail.com'; // Must match database rules.
-const ROOT='portfolioChatV1';
+const ROOT='portfolioGlobalChatV1';
 const CHAT_CONFIG={
   apiKey:'AIzaSyAlSNEwnnv_--ij0zMsYBFTphDMs0cpwjQ',
   authDomain:'my-visitors-count.firebaseapp.com',
@@ -4936,44 +4933,42 @@ const CHAT_CONFIG={
   appId:'1:745673976497:web:2d512d517d08cc55ec9090',
   measurementId:'G-299RE69KXP'
 };
-const IMAGE_LIMIT=350000, PDF_LIMIT=50*1024*1024, PAGE=50;
-let user=null, owner=false, connected=false, ready=false, busy=false, switching=false, processing=false, imageData='', thread=null, stopMessages=null, stopInbox=null, authEpoch=0, messageLimit=PAGE, inboxLimit=PAGE, messageReady=false, started=false;
-let app,auth,db,api,storageApi,storage;
+const IMAGE_LIMIT=350000, PDF_LIMIT=10*1024*1024, PAGE=50;
+let user=null, connected=false, ready=false, busy=false, processing=false, imageData='', stopMessages=null, authEpoch=0, messageLimit=PAGE, messageReady=false, started=false;
+let app,auth,db,api;
 let pdfFile=null,editing=null;
 function say(message,error=false){status.textContent=message;status.dataset.error=String(error);}
 function errorMessage(e){return e?.code||e?.message||'Unknown error';}
-function canSend(){return !!(ready&&connected&&user&&thread&&messageReady&&!busy&&!switching&&!processing);}
+function canSend(){return !!(ready&&connected&&user&&messageReady&&!busy&&!processing);}
 function controls(){
  const active=canSend();text.disabled=!active;$('pcAttach').disabled=!active||!!editing;
  $('pcSend').disabled=!active||(editing?(!text.value.trim()&&!editing.hasAttachment)||text.value.trim()===editing.original:(!text.value.trim()&&!imageData&&!pdfFile));
  $('pcSend').textContent=editing?'Save edit':'Send';$('pcEditBar').hidden=!editing;
- $('pcCancelEdit').disabled=busy;$('pcGoogle').disabled=!ready||switching||busy||processing;
- $('pcLogout').disabled=switching||busy||processing;$('pcRemove').disabled=busy||processing;
+ $('pcCancelEdit').disabled=busy;$('pcRemove').disabled=busy||processing;
  list.querySelectorAll('[data-pc-mutate]').forEach(b=>b.disabled=!active);
 }
-function normalStatus(){if(!ready||switching||busy||processing)return;say(connected?(messageReady?'Connected — real-time messaging.':owner&&!thread?'Connected — select a conversation.':'Loading conversation…'):'Offline — reconnect to send.');}
+function normalStatus(){if(!ready||busy||processing)return;say(connected?(messageReady?'Connected — global real-time chat.':'Loading global conversation…'):'Offline — reconnect to send.');}
 function empty(message){const p=document.createElement('p');p.className='pc-empty';p.textContent=message;list.replaceChildren(p);}
 function clearImage(){imageData='';pdfFile=null;file.value='';$('pcPreviewImg').removeAttribute('src');$('pcPreviewImg').hidden=true;$('pcPreviewPdf').hidden=true;$('pcPreviewLabel').textContent='';$('pcPreview').hidden=true;controls();}
 function resetDraft(){editing=null;text.value='';clearImage();}
 function hasDraft(){return !!(editing||text.value.trim()||imageData||pdfFile);}
 function pdfName(f){const name=f.name.replace(/[\x00-\x1f\x7f/\\]/g,'_').replace(/\.pdf$/i,'').slice(0,176).trim();return (name||'document')+'.pdf';}
 function readableSize(n){return n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';}
-function validPDF(m){return typeof m.pdfName==='string'&&m.pdfName.length>0&&m.pdfName.length<=180&&Number.isInteger(m.pdfSize)&&m.pdfSize>0&&m.pdfSize<=PDF_LIMIT;}
-async function getStorageAPI(){if(!storageApi){const sdk=await import('https://www.gstatic.com/firebasejs/12.19.0/firebase-storage.js');storage=sdk.getStorage(app);storageApi=sdk;}return storageApi;}
-function pdfRef(uid,sender,key){return storageApi.ref(storage,`${ROOT}/pdfs/${uid}/${sender}/${key}.pdf`);}
-async function downloadPDF(uid,key,m,button){
+function validPDF(m){return typeof m.pdfName==='string'&&m.pdfName.length>0&&m.pdfName.length<=180&&Number.isInteger(m.pdfSize)&&m.pdfSize>0&&m.pdfSize<=PDF_LIMIT&&m.pdfBackend==='rtdb';}
+function pdfRef(key){return api.ref(db,`${ROOT}/pdfs/${key}`);}
+function encodePDF(f){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error('Could not read PDF.'));reader.onload=()=>{const result=String(reader.result);resolve(result.slice(result.indexOf(',')+1));};reader.readAsDataURL(f);});}
+async function downloadPDF(key,m,button){
  if(!ready||!user||!validPDF(m))return;const epoch=authEpoch;button.disabled=true;button.textContent='Downloading…';
- try{await getStorageAPI();const blob=await storageApi.getBlob(pdfRef(uid,m.sender,key),PDF_LIMIT);if(epoch!==authEpoch||thread!==uid)return;
- const url=URL.createObjectURL(new Blob([blob],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.download=pdfName({name:m.pdfName});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
- }catch(e){if(epoch===authEpoch)say(`PDF download failed: ${errorMessage(e)}. Check Storage rules and CORS settings.`,true);}
+ try{if(m.pdfBackend!=='rtdb')throw Error('This attachment belongs to the earlier Storage version.');const snap=await api.get(pdfRef(key));const parts=snap.val();const encoded=parts&&typeof parts.a==='string'&&typeof parts.b==='string'?parts.a+parts.b:null;if(typeof encoded!=='string'||encoded.length>13981016||!/^JVBERi[0-3]/.test(encoded))throw Error('PDF unavailable or invalid.');if(epoch!==authEpoch)return;
+ const raw=atob(encoded);if(raw.length!==m.pdfSize)throw Error('PDF size mismatch.');const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.download=pdfName({name:m.pdfName});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ }catch(e){if(epoch===authEpoch)say(`PDF download failed: ${errorMessage(e)}`,true);}
  finally{button.disabled=false;button.textContent='Download PDF';}
 }
 function beginEdit(key,m){if(!canSend()||m.sender!==user.uid)return;if(hasDraft()&&!confirm('Discard your current draft and edit this message?'))return;resetDraft();editing={key,original:m.text||'',hasAttachment:!!m.image||validPDF(m)};text.value=editing.original;controls();text.focus();}
-async function deleteMessage(uid,key,m){
- if(!canSend()||uid!==thread||m.sender!==user.uid||!confirm('Delete this message for everyone? This cannot be undone.'))return;
+async function deleteMessage(key,m){
+ if(!canSend()||m.sender!==user.uid||!confirm('Delete this message for everyone? This cannot be undone.'))return;
  const epoch=authEpoch;busy=true;controls();say('Deleting message…');
- try{await api.remove(api.ref(db,`${ROOT}/messages/${uid}/${key}`));if(epoch===authEpoch&&thread===uid&&editing?.key===key)resetDraft();
- if(validPDF(m)){try{await getStorageAPI();await storageApi.deleteObject(pdfRef(uid,m.sender,key));}catch(e){if(e.code!=='storage/object-not-found'){say('Message removed. PDF cleanup failed; the owner may need to remove the stored file in Firebase Storage.',true);return;}}}
+ try{const updates={[`${ROOT}/messages/${key}`]:null};if(m.pdfBackend==='rtdb')updates[`${ROOT}/pdfs/${key}`]=null;await api.update(api.ref(db),updates);if(epoch===authEpoch&&editing?.key===key)resetDraft();
  say('Message deleted for everyone.');}catch(e){say(`Delete failed: ${errorMessage(e)}`,true);}finally{busy=false;controls();}
 }
 function when(value){return Number.isFinite(value)?new Date(value).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Sending…';}
@@ -4981,60 +4976,49 @@ function el(tag,cls,content){const node=document.createElement(tag);if(cls)node.
 function renderMessages(snapshot){
  const entries=[];snapshot.forEach(item=>entries.push([item.key,item.val()]));const nearBottom=list.scrollHeight-list.scrollTop-list.clientHeight<90;const previousHeight=list.scrollHeight;const frag=document.createDocumentFragment();
  if(entries.length>=messageLimit){const more=el('button','pc-older','Load earlier messages');more.type='button';more.onclick=()=>{messageLimit+=PAGE;subscribeMessages(true);};frag.append(more);}
- if(!entries.length)frag.append(el('p','pc-empty',owner?'No messages yet.':'Welcome! Send Sai a message, image or PDF.'));
- const uid=thread;
- for(const [key,m] of entries){if(!m||!['owner','visitor'].includes(m.role))continue;const mine=m.sender===user?.uid;const bubble=el('div','pc-bubble'+(mine?' mine':''));bubble.append(el('span','pc-who',mine?'You':m.role==='owner'?'Sai Anirudh':'Visitor'));
+ if(!entries.length)frag.append(el('p','pc-empty','Welcome! Start the global conversation with a message, image or PDF.'));
+ for(const [key,m] of entries){if(!m||typeof m.sender!=='string')continue;const mine=m.sender===user?.uid;const bubble=el('div','pc-bubble'+(mine?' mine':''));bubble.append(el('span','pc-who',mine?'You':'Guest · '+m.sender.slice(0,8)));
  if(typeof m.text==='string'&&m.text)bubble.append(el('p','',m.text));
  if(typeof m.image==='string'&&m.image.length<=IMAGE_LIMIT&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.image)){const img=el('img');img.src=m.image;img.alt='Image shared in chat';const link=el('a','pc-image-link','Save image');link.href=m.image;link.download='portfolio-chat-image.jpg';bubble.append(img,link);}
- if(validPDF(m)){const card=el('div','pc-pdf');const icon=el('i','fa-solid fa-file-pdf');icon.setAttribute('aria-hidden','true');const info=el('div','pc-pdf-info');info.append(el('strong','',m.pdfName),el('small','','PDF · '+readableSize(m.pdfSize)));const download=el('button','','Download PDF');download.type='button';download.onclick=()=>downloadPDF(uid,key,m,download);card.append(icon,info,download);bubble.append(card);}
+ if(validPDF(m)){const card=el('div','pc-pdf');const icon=el('i','fa-solid fa-file-pdf');icon.setAttribute('aria-hidden','true');const info=el('div','pc-pdf-info');info.append(el('strong','',m.pdfName),el('small','','PDF · '+readableSize(m.pdfSize)));const download=el('button','','Download PDF');download.type='button';download.onclick=()=>downloadPDF(key,m,download);card.append(icon,info,download);bubble.append(card);}
  bubble.append(el('time','',when(m.at)+(Number.isFinite(m.editedAt)?' · edited':'')));
- if(mine){const actions=el('div','pc-actions');const edit=el('button','','Edit');edit.type='button';edit.dataset.pcMutate='true';edit.onclick=()=>beginEdit(key,m);const del=el('button','pc-delete','Delete');del.type='button';del.dataset.pcMutate='true';del.onclick=()=>deleteMessage(uid,key,m);actions.append(edit,del);bubble.append(actions);}
+ if(mine){const actions=el('div','pc-actions');const edit=el('button','','Edit');edit.type='button';edit.dataset.pcMutate='true';edit.onclick=()=>beginEdit(key,m);const del=el('button','pc-delete','Delete');del.type='button';del.dataset.pcMutate='true';del.onclick=()=>deleteMessage(key,m);actions.append(edit,del);bubble.append(actions);}
  frag.append(bubble);}
  list.replaceChildren(frag);return {nearBottom,previousHeight};
 }
-function subscribeMessages(earlier=false){stopMessages?.();stopMessages=null;messageReady=false;controls();if(!thread||!user)return;const selected=thread,epoch=authEpoch;let first=true;stopMessages=api.onValue(api.query(api.ref(db,`${ROOT}/messages/${selected}`),api.orderByKey(),api.limitToLast(messageLimit)),snap=>{if(epoch!==authEpoch||thread!==selected)return;const {nearBottom,previousHeight}=renderMessages(snap);if(first&&earlier)list.scrollTop=Math.max(0,list.scrollHeight-previousHeight);else if(first||nearBottom)list.scrollTop=list.scrollHeight;first=false;messageReady=true;normalStatus();controls();},e=>{if(epoch!==authEpoch||thread!==selected)return;messageReady=false;empty('Conversation unavailable.');say(`Chat read failed: ${errorMessage(e)}. Check Firebase chat rules.`,true);controls();});}
-function chooseThread(uid,force=false){if(thread===uid)return;if(!force&&(busy||processing||switching))return;if(!force&&hasDraft()&&!confirm('Discard your unsent draft and switch conversations?'))return;thread=uid;resetDraft();messageLimit=PAGE;messageReady=false;$('pcConversation').textContent=owner?`Visitor · ${uid.slice(0,10)}`:'Private conversation with Sai';for(const b of $('pcThreads').querySelectorAll('button[data-uid]'))b.setAttribute('aria-pressed',String(b.dataset.uid===uid));empty('Loading messages…');subscribeMessages();controls();}
-function subscribeInbox(){stopInbox?.();const epoch=authEpoch;stopInbox=api.onValue(api.query(api.ref(db,`${ROOT}/inbox`),api.orderByChild('lastAt'),api.limitToLast(inboxLimit)),snap=>{if(epoch!==authEpoch||!owner)return;const entries=[];snap.forEach(s=>entries.push([s.key,s.val()]));entries.reverse();const frag=document.createDocumentFragment();for(const [uid,m] of entries){const b=el('button','pc-thread');b.type='button';b.dataset.uid=uid;b.setAttribute('aria-pressed',String(uid===thread));b.append(el('span','','Visitor · '+uid.slice(0,10)),el('small','',(m.lastRole==='visitor'?'Visitor message':'Your reply')+' · '+when(m.lastAt)));b.onclick=()=>chooseThread(uid);frag.append(b);}if(!entries.length)frag.append(el('p','pc-note','No conversations yet.'));$('pcThreads').replaceChildren(frag);$('pcMoreThreads').hidden=entries.length<inboxLimit;},e=>{if(epoch===authEpoch)say(`Inbox read failed: ${errorMessage(e)}. Check Firebase chat rules.`,true);});}
-async function applyUser(next){const epoch=++authEpoch;stopMessages?.();stopInbox?.();stopMessages=stopInbox=null;thread=null;messageReady=false;user=null;owner=false;ready=false;resetDraft();$('pcInbox').hidden=true;$('pcThreads').replaceChildren();$('pcLogout').hidden=true;$('pcGoogle').hidden=false;controls();if(!next){$('pcAccount').textContent='Connecting guest account…';empty('Connecting…');return;}try{const token=await next.getIdTokenResult();if(epoch!==authEpoch)return;user=next;owner=token.claims.email===OWNER_EMAIL&&token.claims.email_verified===true&&token.signInProvider==='google.com';ready=true;$('pcAccount').textContent=owner?'Owner inbox · '+OWNER_EMAIL:next.isAnonymous?'Guest · this browser only':`Signed in · ${next.displayName||next.email||'Google account'}`;$('pcGoogle').hidden=!next.isAnonymous;$('pcLogout').hidden=next.isAnonymous;$('pcInbox').hidden=!owner;if(owner){$('pcConversation').textContent='Owner inbox';empty('Select a visitor conversation to read and reply.');inboxLimit=PAGE;subscribeInbox();}else{chooseThread(next.uid,true);}normalStatus();controls();}catch(e){if(epoch!==authEpoch)return;say(`Account verification failed: ${errorMessage(e)}`,true);controls();}}
-async function start(){if(started)return;started=true;try{const base='https://www.gstatic.com/firebasejs/12.19.0/';const [a,b,c]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-database.js')]);api={...b,...c};app=a.getApps().find(x=>x.name==='portfolio-private-chat')||a.initializeApp(CHAT_CONFIG,'portfolio-private-chat');auth=b.getAuth(app);db=c.getDatabase(app);await b.setPersistence(auth,b.browserLocalPersistence);await auth.authStateReady();if(!auth.currentUser)await b.signInAnonymously(auth);b.onAuthStateChanged(auth,applyUser,e=>say(`Authentication failed: ${errorMessage(e)}`,true));c.onValue(c.ref(db,'.info/connected'),s=>{connected=s.val()===true;normalStatus();controls();});}catch(e){started=false;say(`Chat connection failed: ${errorMessage(e)}. Reopen chat to retry.`,true);}}
-async function openChat(){await start();}
-dialog.addEventListener('pc-open',openChat);if(dialog.open)openChat();
-$('pcGoogle').onclick=async()=>{if(!ready||switching||busy||processing)return;if(hasDraft()&&!confirm('Discard your unsent draft and sign in?'))return;switching=true;controls();say('Opening Google sign-in…');try{const provider=new api.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await api.signInWithPopup(auth,provider);switching=false;normalStatus();}catch(e){switching=false;say(`Google sign-in failed: ${errorMessage(e)}`,true);}controls();};
-$('pcLogout').onclick=async()=>{if(switching||busy||processing)return;if(!confirm('Sign out of chat? Your messages remain in your Google account.'))return;switching=true;controls();try{await api.signOut(auth);await api.signInAnonymously(auth);switching=false;normalStatus();}catch(e){switching=false;say(`Sign-out failed: ${errorMessage(e)}. Reopen or reload to retry.`,true);}controls();};
-$('pcMoreThreads').onclick=()=>{inboxLimit+=PAGE;subscribeInbox();};text.addEventListener('input',controls);$('pcAttach').onclick=()=>file.click();$('pcRemove').onclick=clearImage;$('pcCancelEdit').onclick=()=>{resetDraft();text.focus();};
+function subscribeMessages(earlier=false){stopMessages?.();stopMessages=null;messageReady=false;controls();if(!user)return;const epoch=authEpoch;let first=true;stopMessages=api.onValue(api.query(api.ref(db,`${ROOT}/messages`),api.orderByKey(),api.limitToLast(messageLimit)),snap=>{if(epoch!==authEpoch)return;const {nearBottom,previousHeight}=renderMessages(snap);if(first&&earlier)list.scrollTop=Math.max(0,list.scrollHeight-previousHeight);else if(first||nearBottom)list.scrollTop=list.scrollHeight;first=false;messageReady=true;normalStatus();controls();},e=>{if(epoch!==authEpoch)return;messageReady=false;empty('Global chat unavailable.');say(`Chat read failed: ${errorMessage(e)}. Check Firebase chat rules.`,true);controls();});}
+function applyUser(next){++authEpoch;stopMessages?.();stopMessages=null;messageReady=false;user=next;ready=!!next;resetDraft();messageLimit=PAGE;if(!next){$('pcAccount').textContent='Connecting…';empty('Connecting…');controls();return;}$('pcAccount').textContent='Your guest ID: '+next.uid.slice(0,8);empty('Loading global messages…');subscribeMessages();normalStatus();controls();}
+async function start(){if(started)return;started=true;try{const base='https://www.gstatic.com/firebasejs/12.19.0/';const [a,b,c]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-database.js')]);api={...b,...c};app=a.getApps().find(x=>x.name==='portfolio-global-chat')||a.initializeApp(CHAT_CONFIG,'portfolio-global-chat');auth=b.getAuth(app);db=c.getDatabase(app);await b.setPersistence(auth,b.browserLocalPersistence);await auth.authStateReady();if(!auth.currentUser)await b.signInAnonymously(auth);b.onAuthStateChanged(auth,applyUser,e=>say(`Authentication failed: ${errorMessage(e)}`,true));c.onValue(c.ref(db,'.info/connected'),s=>{connected=s.val()===true;normalStatus();controls();});}catch(e){started=false;say(`Chat connection failed: ${errorMessage(e)}. Enable Anonymous authentication and reopen chat to retry.`,true);}}
+dialog.addEventListener('pc-open',start);if(dialog.open)start();
+text.addEventListener('input',controls);$('pcAttach').onclick=()=>file.click();$('pcRemove').onclick=clearImage;$('pcCancelEdit').onclick=()=>{resetDraft();text.focus();};
 async function compress(f){if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>15*1024*1024)throw Error('Choose a JPEG, PNG or WebP under 15 MB.');const url=URL.createObjectURL(f);try{const img=new Image();img.src=url;await img.decode();if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>60000000)throw Error('Image dimensions are too large.');const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');let scale=Math.min(1,1200/Math.max(img.naturalWidth,img.naturalHeight));for(let i=0;i<8;i++){canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);for(const q of [.82,.65,.48,.32]){const data=canvas.toDataURL('image/jpeg',q);if(data.startsWith('data:image/jpeg;base64,')&&data.length<=IMAGE_LIMIT)return data;}scale*=.75;}throw Error('Unable to compress image. Choose a smaller one.');}finally{URL.revokeObjectURL(url);}}
 file.onchange=async()=>{
- const f=file.files?.[0];if(!f||!canSend()||editing)return;const epoch=authEpoch,selected=thread;processing=true;controls();
+ const f=file.files?.[0];if(!f||!canSend()||editing)return;const epoch=authEpoch;processing=true;controls();
  try{
  if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){
- if(user.isAnonymous)throw Error('Sign in with Google before sending PDF files.');
- if(!f.size||f.size>PDF_LIMIT)throw Error('Choose a PDF no larger than 50 MB.');
+ if(!f.size||f.size>PDF_LIMIT)throw Error('Choose a PDF no larger than 10 MB.');
  const signature=await f.slice(0,5).text();if(signature!=='%PDF-')throw Error('This file does not have a valid PDF header.');
- if(epoch===authEpoch&&selected===thread){clearImage();pdfFile=f;$('pcPreviewPdf').hidden=false;$('pcPreviewLabel').textContent=pdfName(f)+' · '+readableSize(f.size);$('pcPreview').hidden=false;}
- }else{say('Preparing image…');const data=await compress(f);if(epoch===authEpoch&&selected===thread){clearImage();imageData=data;$('pcPreviewImg').src=data;$('pcPreviewImg').hidden=false;$('pcPreviewLabel').textContent='Image ready to send';$('pcPreview').hidden=false;}}
+ if(epoch===authEpoch){clearImage();pdfFile=f;$('pcPreviewPdf').hidden=false;$('pcPreviewLabel').textContent=pdfName(f)+' · '+readableSize(f.size);$('pcPreview').hidden=false;}
+ }else{say('Preparing image…');const data=await compress(f);if(epoch===authEpoch){clearImage();imageData=data;$('pcPreviewImg').src=data;$('pcPreviewImg').hidden=false;$('pcPreviewLabel').textContent='Image ready to send';$('pcPreview').hidden=false;}}
  processing=false;normalStatus();
  }catch(e){processing=false;say(errorMessage(e),true);}file.value='';controls();
 };
 $('pcForm').onsubmit=async e=>{
- e.preventDefault();if(!canSend())return;const message=text.value.trim(),image=imageData,pdf=pdfFile,edit=editing,uid=thread,epoch=authEpoch,sender=user.uid,role=owner?'owner':'visitor';
+ e.preventDefault();if(!canSend())return;const message=text.value.trim(),image=imageData,pdf=pdfFile,edit=editing,epoch=authEpoch,sender=user.uid;
  if(edit?((!message&&!edit.hasAttachment)||message===edit.original):(!message&&!image&&!pdf))return;
- busy=true;controls();say(edit?'Saving edit…':'Sending…');let uploaded=null,committed=false,uploadTask=null;
+ busy=true;controls();say(edit?'Saving edit…':'Sending…');let pdfEncoded=null;
  try{
- if(edit){await api.update(api.ref(db,`${ROOT}/messages/${uid}/${edit.key}`),{text:message,editedAt:api.serverTimestamp()});if(epoch===authEpoch&&uid===thread){resetDraft();say('Message edited.');}return;}
- const key=api.push(api.ref(db,`${ROOT}/messages/${uid}`)).key;
- const payload={sender,role,text:message,image,at:api.serverTimestamp()};
+ if(edit){await api.update(api.ref(db,`${ROOT}/messages/${edit.key}`),{text:message,editedAt:api.serverTimestamp()});if(epoch===authEpoch){resetDraft();say('Message edited.');}return;}
+ const key=api.push(api.ref(db,`${ROOT}/messages`)).key;
+ const payload={sender,text:message,image,at:api.serverTimestamp()};
  if(pdf){
- if(user.isAnonymous)throw Error('Sign in with Google to send PDFs.');await getStorageAPI();if(epoch!==authEpoch||thread!==uid)throw Error('Account changed. Please retry.');
- const ref=pdfRef(uid,sender,key);$('pcUploadProgress').hidden=false;$('pcUploadProgress').value=0;say('Uploading PDF — 0%');
- uploadTask=storageApi.uploadBytesResumable(ref,pdf,{contentType:'application/pdf',contentDisposition:'attachment'});
- await new Promise((resolve,reject)=>uploadTask.on('state_changed',snap=>{const pct=Math.round(100*snap.bytesTransferred/snap.totalBytes);$('pcUploadProgress').value=pct;say(`Uploading PDF — ${pct}%`);},reject,resolve));
- uploaded=ref;payload.pdfName=pdfName(pdf);payload.pdfSize=pdf.size;
+ say('Preparing PDF…');pdfEncoded=await encodePDF(pdf);if(pdfEncoded.length>13981016||!/^JVBERi[0-3]/.test(pdfEncoded))throw Error('Invalid PDF or size exceeded.');payload.pdfName=pdfName(pdf);payload.pdfSize=pdf.size;payload.pdfBackend='rtdb';
  }
- if(epoch!==authEpoch||thread!==uid)throw Error('Account changed. Please retry.');say('Saving message…');
- const updates={};updates[`${ROOT}/messages/${uid}/${key}`]=payload;updates[`${ROOT}/inbox/${uid}`]={lastAt:api.serverTimestamp(),lastRole:role};await api.update(api.ref(db),updates);committed=true;
- if(epoch===authEpoch&&uid===thread){resetDraft();list.scrollTop=list.scrollHeight;say('Message sent.');}
- }catch(e){let cleanupFailed=false;if(uploaded&&!committed){try{await storageApi.deleteObject(uploaded);}catch(cleanup){cleanupFailed=cleanup.code!=='storage/object-not-found';}}say(`${edit?'Edit':'Message'} failed: ${errorMessage(e)}. Your draft is retained.${cleanupFailed?' An unused PDF may remain in Storage.':''}`,true);}
- finally{$('pcUploadProgress').hidden=true;busy=false;controls();}
+ if(epoch!==authEpoch)throw Error('Account changed. Please retry.');say('Saving message…');
+ const updates={};updates[`${ROOT}/messages/${key}`]=payload;if(pdfEncoded!==null)updates[`${ROOT}/pdfs/${key}`]={a:pdfEncoded.slice(0,7000000),b:pdfEncoded.slice(7000000)};await api.update(api.ref(db),updates);
+ if(epoch===authEpoch){resetDraft();list.scrollTop=list.scrollHeight;say('Message sent.');}
+ }catch(e){say(`${edit?'Edit':'Message'} failed: ${errorMessage(e)}. Your draft is retained.`,true);}
+ finally{busy=false;controls();}
 };
 text.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('pcForm').requestSubmit();}});
 controls();
