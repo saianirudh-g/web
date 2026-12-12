@@ -1900,6 +1900,7 @@ body.resume-view-open {overflow:hidden;}
 ========================================================= -->
 <section class="visitor-section tab-page" data-tab-group="home" id="visitors">
 <h2 class="section-title">Live <span>Visitors</span></h2>
+<p style="text-align:center;font-size:.78rem;color:#506a81;margin:-12px auto 18px;max-width:760px">Visitor details publicly display approximate city, region and country estimated by <a href="https://ipwhois.io/" target="_blank" rel="noopener noreferrer">ipwho.is</a> from your network IP. This tracker does not store IP addresses or GPS coordinates; browser privacy signals are respected.</p>
 <div class="visitor-counter-container">
 
     <button type="button" class="visitor-counter-card glass visitor-open" data-visitor-view="live" aria-haspopup="dialog" aria-label="Show visitors watching now">
@@ -1927,15 +1928,13 @@ body.resume-view-open {overflow:hidden;}
 </div>
 </section>
 
-<!-- Visitor details show coarse, approximate data and explicitly shared names only. -->
+<!-- Visitor details show approximate network locations and explicitly shared names only. -->
 <div class="visitor-detail-modal" id="visitorDetailModal" hidden>
   <div class="visitor-dialog" role="dialog" aria-modal="true" aria-labelledby="visitorDialogTitle" aria-describedby="visitorDialogDescription" tabindex="-1">
     <button class="visitor-close" type="button" id="visitorDialogClose" aria-label="Close visitor details">&times;</button>
     <div class="visitor-dialog-header">
       <h3 id="visitorDialogTitle">Visitor devices</h3>
-      <p id="visitorDialogDescription" style="font-size:.83rem;color:#506a81">Live counts are connected browser identities, not exact people. Location is shared voluntarily; IP-based locations are no longer shown.</p>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"><button class="btn btn-outline" type="button" id="visitorShareLocation">Share my city / country</button><button class="btn btn-outline" type="button" id="visitorClearLocation">Hide my location</button></div>
-      <p id="visitorLocationStatus" role="status" style="font-size:.8rem;color:#506a81"></p>
+      <p id="visitorDialogDescription" style="font-size:.83rem;color:#506a81">Live counts are connected browser identities, not exact people. Public city, region and country are approximate network estimates; VPNs and mobile networks may affect accuracy.</p>
     </div>
     <div class="visitor-detail-list" id="visitorDetailList" aria-live="polite"><p class="visitor-record-empty">Loading visitor data…</p></div>
   </div>
@@ -4533,8 +4532,8 @@ for Synthetic Aperture Radar (SAR) amplitude images using PyTorch.</p>
       info.append(node('div','visitor-record-name',online(id)&&active.sharedName?`${active.sharedName} (shared name)`:`Anonymous visitor ${index+1}`));
       info.append(node('div','visitor-record-meta',[device,d.os,d.browser].filter(Boolean).join(' · ')));
       const loc=online(id)?active:data;
-      const place=loc.locationSource==='self-reported'?[loc.city,loc.region,loc.country].filter(Boolean).join(', '):'';
-      info.append(node('div','visitor-record-meta visitor-location',`Location: ${place||'Not shared'}${place?' (visitor-provided)':''}`));
+      const place=loc.locationSource==='ip-estimate'?[loc.city,loc.region,loc.country].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(', '):'';
+      info.append(node('div','visitor-record-meta visitor-location',`Location: ${place||'Unavailable'}${place?' (approximate)':''}`));
       if(view==='total') info.append(node('div','visitor-record-meta',`First recorded: ${dateText(data.firstSeen)}`));
       const status=node('span',`visitor-record-state${online(id)?'':' offline'}`,online(id)?'Online':'Offline');
       card.append(ico,info,status);frag.append(card);
@@ -4593,23 +4592,25 @@ async function run(){
     const uid=(auth.currentUser|| (await signInAnonymously(auth)).user).uid;
     const base=deviceInfo(), visitorRef=ref(db,`visitors/${uid}`);
     let rawPresence={}, location={}, offset=0, connected=false, hasPresence=false, hasVisitors=false, total=0;
-    // Session-only, voluntary coarse location. Never guess from IP or store coordinates.
-    const locationStatus=document.getElementById('visitorLocationStatus');
-    const cleanPlace=v=>String(v||'').replace(/[<>\r\n]/g,'').trim().slice(0,80);
-    document.getElementById('visitorShareLocation')?.addEventListener('click',async()=>{
-      if(!confirm('Share your city, region and country publicly in the visitor list? Do not enter a street address.'))return;
-      const city=prompt('City or town (optional)',location.city||'');if(city===null)return;
-      const region=prompt('State or region (optional)',location.region||'');if(region===null)return;
-      const country=prompt('Country',location.country||'');if(country===null)return;
-      if(!cleanPlace(country)){locationStatus.textContent='Please enter a country, or choose Hide my location.';return;}
-      location={city:cleanPlace(city),region:cleanPlace(region),country:cleanPlace(country),locationSource:'self-reported'};
-      locationStatus.textContent='Location shared voluntarily; it will be updated when connected.';
-      if(connected){if(registering)await registering;await registerVisitor();refresh();}
-    });
-    document.getElementById('visitorClearLocation')?.addEventListener('click',async()=>{
-      location={};locationStatus.textContent='Location hidden; saved fields will be cleared when connected.';
-      if(connected){if(registering)await registering;await registerVisitor();refresh();}
-    });
+    // Automatic coarse network location. No GPS request, prompts or raw IP storage.
+    // The lookup is independent of Firebase presence and obeys browser privacy signals.
+    const cleanPlace=v=>typeof v==='string'?v.replace(/[<>\r\n]/g,'').trim().slice(0,80):'';
+    async function detectNetworkLocation(){
+      if(navigator.globalPrivacyControl===true || navigator.doNotTrack==='1' || window.doNotTrack==='1')return {};
+      const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),5000);
+      try{
+        const response=await fetch('https://ipwho.is/?fields=success,city,region,country',{signal:controller.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+        if(!response.ok)return {};
+        const result=await response.json();
+        if(result.success!==true)return {};
+        const country=cleanPlace(result.country);
+        if(!country)return {};
+        const city=cleanPlace(result.city),region=cleanPlace(result.region);
+        return {country,...(city?{city}:{}),...(region?{region}:{}),locationSource:'ip-estimate'};
+      }catch(_){return {};}
+      finally{clearTimeout(timer);}
+    }
     let session=null, generation=0, heartbeatBusy=false, registering=null, presenceWriteFailed=false, visitorRegistered=false;
     const serverNow=()=>Date.now()+offset;
     function publishLive(){
@@ -4691,7 +4692,12 @@ async function run(){
     window.addEventListener('online',()=>{goOnline(db);refresh();});
     document.getElementById('shareVisitorName')?.addEventListener('change',refresh);
     window.addEventListener('visitor-name-choice',refresh);
-    // No automatic location lookup; registration never waits for location.
+    // Run once per page load; do not delay registration or heartbeat on lookup.
+    detectNetworkLocation().then(async detected=>{
+      location=detected;
+      if(registering)await registering;
+      if(connected){registerVisitor();refresh();}
+    });
   }catch(error){
     console.error('Visitor tracking failed',error);
     dashboard?.error(error.code||error.message||'Firebase failed to initialize');
