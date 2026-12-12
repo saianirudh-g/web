@@ -389,7 +389,7 @@ tr:last-child td { border-bottom:0; }
 .contact-container h3 { margin:0; font-size:clamp(1.6rem,4vw,2.2rem) !important; }
 .contact-buttons { margin-top:28px; display:flex; justify-content:center; flex-wrap:wrap; gap:12px; }
 .rating-section { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
-.g_id_signin { display:flex; justify-content:center; margin:14px 0 22px; }
+.g_id_signin, .rating-google-signin { display:flex; justify-content:center; margin:14px 0 22px; }
 #userInfo { display:none; align-items:center; justify-content:center; gap:10px; margin-bottom:16px; color:#e2e8f0; }
 #userInfo img { width:42px; height:42px; border-radius:50%; object-fit:cover; }
 .star-rating { display:flex; justify-content:center; gap:4px; margin:20px 0 8px; }
@@ -1618,6 +1618,8 @@ body.resume-view-open {overflow:hidden;}
 #pcDialog .pc-close{background:#ffffff12;border-color:#ffffff38;color:#fff;font-size:1.2rem;width:40px;height:40px;padding:0}
 #pcDialog .pc-account{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid #d4e6f0;background:#fff;flex-shrink:0}
 #pcDialog .pc-account-text{flex:1;min-width:130px;font-size:.79rem;overflow-wrap:anywhere}
+#pcDialog .pc-google-button{display:flex;align-items:center;justify-content:center;min-width:0;font-size:.75rem;max-width:100%}
+#pcDialog .pc-public-note{flex-basis:100%;font-size:.7rem;color:#506a81}
 #pcDialog .pc-status{padding:6px 16px;color:#3a6179;font-size:.74rem;min-height:29px;border-bottom:1px solid #d4e6f0;overflow-wrap:anywhere;flex-shrink:0}
 #pcDialog .pc-status[data-error=true]{color:#a31b3e;background:#fff0f4}
 #pcDialog .pc-main{display:flex;flex:1;min-height:0;overflow:hidden}
@@ -3531,10 +3533,7 @@ for Synthetic Aperture Radar (SAR) amplitude images using PyTorch.</p>
 <!-- Google Identity Services -->
 <script async="" defer="" src="https://accounts.google.com/gsi/client"></script>
 <script src="https://cdn.jsdelivr.net/npm/jwt-decode@3.1.2/build/jwt-decode.min.js"></script>
-<div data-callback="handleGoogleLogin" data-client_id="45864194532-e5kr4hputtnpi42p9cq0g1gleppooqot.apps.googleusercontent.com" id="g_id_onload">
-</div>
-<div class="g_id_signin" data-logo_alignment="left" data-shape="rectangular" data-size="large" data-text="signin_with" data-theme="outline" data-type="standard">
-</div>
+<div id="ratingGoogleButton" class="rating-google-signin" aria-label="Google sign-in for rating"><span>Loading Google sign-in…</span></div>
 <!-- Display logged‑in user info -->
 <div id="userInfo" aria-live="polite"></div>
 <div class="visitor-consent"><input type="checkbox" id="shareVisitorName"><label for="shareVisitorName">Optional: show my Google display name in the website's public visitor list while I am signed in. Uncheck to hide it.</label></div>
@@ -4499,7 +4498,8 @@ for Synthetic Aperture Radar (SAR) amplitude images using PyTorch.</p>
   const list = document.getElementById('visitorDetailList');
   const close = document.getElementById('visitorDialogClose');
   if (!modal || !title || !list) return;
-  let visitors = {}, presence = {}, view = null, loading = true, error = '', previousFocus = null;
+  let visitors = {}, presence = {}, view = null, loading = true, previousFocus = null;
+  const errors = {};
   const node = (tag, klass, txt) => { const el=document.createElement(tag); el.className=klass; el.textContent=txt; return el; };
   const online = id => presence[id] && typeof presence[id]==='object' && Object.keys(presence[id]).length>0;
   const dateText = d => Number.isFinite(Number(d)) && Number(d)>0 ? new Date(Number(d)).toLocaleString() : 'Not recorded';
@@ -4509,6 +4509,7 @@ for Synthetic Aperture Radar (SAR) amplitude images using PyTorch.</p>
       .sort((a,b)=>(Number(visitors[b]?.firstSeen)||0)-(Number(visitors[a]?.firstSeen)||0));
     title.textContent = `${view==='live'?'Watching Now':'Total Visitors Worldwide'} (${ids.length})`;
     list.replaceChildren();
+    const error=errors[view==='live'?'presence':'visitors']||errors.general;
     if(error) list.append(node('p','visitor-record-empty',`Visitor details unavailable: ${error}. Your Firebase rules and browser console may explain why.`));
     if(!ids.length) {
       list.append(node('p','visitor-record-empty',loading?'Loading visitor details…':view==='live'?'Nobody is currently connected, or presence access is unavailable.':'No recorded visitors, or visitor records are not readable.'));
@@ -4517,7 +4518,7 @@ for Synthetic Aperture Radar (SAR) amplitude images using PyTorch.</p>
     const frag=document.createDocumentFragment();
     ids.forEach((id,index)=>{
       const data=visitors[id] && typeof visitors[id]==='object'?visitors[id]:{};
-      const active=presence[id] && typeof presence[id]==='object'?Object.values(presence[id]).find(v=>v && typeof v==='object')||{}:{};
+      const active=presence[id] && typeof presence[id]==='object'?(Object.values(presence[id]).find(v=>v?.sharedName)||Object.values(presence[id]).find(v=>v && typeof v==='object')||{}):{};
       const d={...data,...active};
       const device=String(d.device||'Unknown device');
       const card=node('article','visitor-record','');
@@ -4526,7 +4527,7 @@ for Synthetic Aperture Radar (SAR) amplitude images using PyTorch.</p>
       ico.append(symbol);
       const info=node('div','visitor-record-info','');
       // Display names are volunteered by the visitor, not inferred from IP/device.
-      info.append(node('div','visitor-record-name',d.sharedName?`${d.sharedName} (shared name)`:`Anonymous visitor ${index+1}`));
+      info.append(node('div','visitor-record-name',online(id)&&active.sharedName?`${active.sharedName} (shared name)`:`Anonymous visitor ${index+1}`));
       info.append(node('div','visitor-record-meta',[device,d.os,d.browser].filter(Boolean).join(' · ')));
       const place=[d.city,d.region,d.country].filter(Boolean).join(', ');
       info.append(node('div','visitor-record-meta visitor-location',`Location: ${place||'Unavailable'}${place?' (approximate)':''}`));
@@ -4545,7 +4546,7 @@ for Synthetic Aperture Radar (SAR) amplitude images using PyTorch.</p>
   window.visitorDashboard={
     visitors(v){visitors=v||{};loading=false;render();},
     presence(v){presence=v||{};loading=false;render();},
-    error(message){error=String(message||'Unknown error');loading=false;render();}
+    error(message,scope='general'){if(message)errors[scope]=String(message);else delete errors[scope];loading=false;render();}
   };
 })();
 </script>
@@ -4593,53 +4594,98 @@ async function approximateLocation(){
     } finally {clearTimeout(timeout);}
   } catch(error){ console.info('Approximate IP location unavailable',error);return {}; }
 }
+/* Presence is independent of total registration; one record per connected tab.
+   Heartbeat timestamps prevent abandoned or legacy records inflating the count. */
 async function run(){
+  const STALE_MS=5*60*1000, HEARTBEAT_MS=30*1000;
+  count('liveVisitors',null);count('totalVisitors',null);
   try {
     await setPersistence(auth,browserLocalPersistence);
-    const credential=await signInAnonymously(auth);
-    const uid=credential.user.uid;
-    const base=deviceInfo();
-    const visitorRef=ref(db,`visitors/${uid}`);
-    try {
-      await runTransaction(visitorRef,current=>current===null?{...base,firstSeen:Date.now()}:current===true?{...base}:undefined);
-    } catch(error) {
-      // Keep existing boolean-only Firebase rules operational where possible.
-      console.warn('Metadata registration failed; trying original visitor format',error);
-      await runTransaction(visitorRef,current=>current===null?true:undefined);
-    }
-    onValue(ref(db,'visitors'),s=>{count('totalVisitors',s.size);dashboard?.visitors(s.val()||{});},e=>{count('totalVisitors',null);dashboard?.error(`Cannot read visitor list (${e.code||e.message})`);});
-    onValue(ref(db,'presence'),s=>{
-      const value=s.val()||{};
-      count('liveVisitors',Object.values(value).filter(x=>x&&typeof x==='object'&&Object.keys(x).length).length);
-      dashboard?.presence(value);
-    },e=>{count('liveVisitors',null);dashboard?.error(`Cannot read online presence (${e.code||e.message})`);});
-    // Store only approximate location (no GPS) alongside device data.
-    const location=await approximateLocation();
-    if(Object.keys(location).length) {
-      try { await update(visitorRef,location); }
-      catch(e){console.warn('Location metadata rejected by Firebase rules',e);}
-    }
-    async function updateSharedName(){
-      const checked=document.getElementById('shareVisitorName')?.checked===true;
-      const name=checked?String(window.visitorGoogleDisplayName||'').trim().slice(0,80):'';
-      try {await update(visitorRef,{sharedName:name||null});}
-      catch(e){console.warn('Could not save voluntary display name',e);}
-    }
-    document.getElementById('shareVisitorName')?.addEventListener('change',updateSharedName);
-    window.addEventListener('visitor-name-choice',updateSharedName);
-    // Each tab uses onDisconnect cleanup. Fallback keeps older boolean presence rules.
-    onValue(ref(db,'.info/connected'),async s=>{
-      if(s.val()!==true)return;
-      const connection=push(ref(db,`presence/${uid}`));
-      try {
-        await onDisconnect(connection).remove();
-        await set(connection,{...base,...location,connectedAt:serverTimestamp()});
-      } catch(error) {
-        console.warn('Detailed presence refused; retrying original format',error);
-        try {await set(connection,true);}
-        catch(e){count('liveVisitors',null);dashboard?.error(`Presence write blocked (${e.code||e.message})`);}
+    await auth.authStateReady();
+    const uid=(auth.currentUser|| (await signInAnonymously(auth)).user).uid;
+    const base=deviceInfo(), visitorRef=ref(db,`visitors/${uid}`);
+    let rawPresence={}, location={}, offset=0, connected=false, hasPresence=false, hasVisitors=false, total=0;
+    let session=null, generation=0, heartbeatBusy=false, registering=null, presenceWriteFailed=false;
+    const serverNow=()=>Date.now()+offset;
+    function publishLive(){
+      if(!connected||!hasPresence||presenceWriteFailed){count('liveVisitors',null);dashboard?.presence({});return;}
+      const filtered={};const cutoff=serverNow()-STALE_MS;
+      for(const [id,connections] of Object.entries(rawPresence)){
+        if(!connections||typeof connections!=='object')continue;
+        const live={};
+        for(const [key,entry] of Object.entries(connections)){
+          if(!entry||typeof entry!=='object')continue;
+          const last=entry.heartbeatAt||entry.connectedAt;
+          if(typeof last==='number'&&last>=cutoff&&last<=serverNow()+60000)live[key]=entry;
+        }
+        if(Object.keys(live).length)filtered[id]=live;
       }
+      count('liveVisitors',Object.keys(filtered).length);dashboard?.presence(filtered);
+    }
+    function sharedName(){return document.getElementById('shareVisitorName')?.checked===true?String(window.visitorGoogleDisplayName||'').trim().slice(0,80):'';}
+    function report(scope,message){dashboard?.error(message,scope);}
+    function registerVisitor(){
+      if(registering)return registering;
+      registering=runTransaction(visitorRef,current=>{
+        const old=current&&typeof current==='object'?current:{};
+        const value={...base,lastSeen:serverTimestamp()};
+        if(typeof old.firstSeen==='number'&&old.firstSeen>0)value.firstSeen=old.firstSeen;
+        else if(current===null)value.firstSeen=serverTimestamp();
+        for(const key of ['city','region','country'])if(typeof old[key]==='string')value[key]=old[key].slice(0,80);
+        return {...value,...location};
+      }).catch(e=>{console.warn('Visitor registration failed',e);report('visitors',`Visitor registration blocked (${e.code||e.message})`);}).finally(()=>{registering=null;});
+      return registering;
+    }
+    onValue(ref(db,'visitors'),snap=>{hasVisitors=true;total=snap.size;dashboard?.visitors(snap.val()||{});if(connected)count('totalVisitors',total);report('visitors','');},e=>{hasVisitors=false;count('totalVisitors',null);report('visitors',`Cannot read visitor list (${e.code||e.message})`);});
+    onValue(ref(db,'presence'),snap=>{hasPresence=true;rawPresence=snap.val()||{};publishLive();},e=>{hasPresence=false;publishLive();report('presence',`Cannot read online presence (${e.code||e.message})`);});
+    onValue(ref(db,'.info/serverTimeOffset'),snap=>{offset=Number(snap.val())||0;publishLive();});
+    function current(sessionRef,epoch){return connected&&generation===epoch&&session===sessionRef;}
+    async function openSession(){
+      if(!connected||session)return;
+      const epoch=generation, connection=push(ref(db,`presence/${uid}`));session=connection;
+      try{
+        // Install server-side removal BEFORE creating the online record.
+        await onDisconnect(connection).remove();
+        if(!current(connection,epoch))return;
+        const name=sharedName();
+        await set(connection,{...base,...location,connectedAt:serverTimestamp(),heartbeatAt:serverTimestamp(),...(name?{sharedName:name}:{})});
+        if(!current(connection,epoch)){await set(connection,null);return;}
+        connectionReady=true;presenceWriteFailed=false;report('presence','');publishLive();
+      }catch(e){if(current(connection,epoch)){session=null;presenceWriteFailed=true;console.warn('Presence registration failed',e);report('presence',`Presence write blocked (${e.code||e.message})`);count('liveVisitors',null);}}
+    }
+    async function pulse(){
+      if(!connected||heartbeatBusy)return;
+      if(!session){await openSession();return;}
+      const connection=session,epoch=generation;
+      // Do not update the record while its initial registration is still pending.
+      if(!connectionReady)return;
+      heartbeatBusy=true;
+      try{await update(connection,{...location,heartbeatAt:serverTimestamp(),sharedName:sharedName()||null});if(current(connection,epoch)){report('presence','');publishLive();}}
+      catch(e){if(current(connection,epoch)){console.warn('Presence heartbeat failed',e);report('presence',`Presence update blocked (${e.code||e.message})`);}}
+      finally{if(generation===epoch)heartbeatBusy=false;}
+    }
+    let connectionReady=false;
+    async function connect(){
+      if(session||!connected)return;
+      connectionReady=false;await openSession();
+    }
+    onValue(ref(db,'.info/connected'),snap=>{
+      const next=snap.val()===true;
+      if(next===connected)return;
+      connected=next;++generation;session=null;connectionReady=false;heartbeatBusy=false;presenceWriteFailed=false;
+      if(!connected){count('totalVisitors',null);publishLive();report('presence','Offline — reconnecting');return;}
+      if(hasVisitors)count('totalVisitors',total);
+      report('presence','');publishLive();
+      registerVisitor();connect();
     });
+    setInterval(()=>{publishLive();if(connected){if(!session)connect();else pulse();}},HEARTBEAT_MS);
+    setInterval(publishLive,15000);
+    function refresh(){if(!connected)return;if(!session)connect();else pulse();}
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});
+    window.addEventListener('pageshow',refresh);
+    document.getElementById('shareVisitorName')?.addEventListener('change',refresh);
+    window.addEventListener('visitor-name-choice',refresh);
+    approximateLocation().then(async value=>{location=value;if(!connected)return;await registerVisitor();refresh();});
   }catch(error){
     console.error('Visitor tracking failed',error);
     dashboard?.error(error.code||error.message||'Firebase failed to initialize');
@@ -4911,7 +4957,7 @@ run();
 <dialog id="pcDialog" aria-labelledby="pcTitle">
   <div class="pc-shell">
     <div class="pc-top"><div><strong id="pcTitle"><i class="fa-solid fa-comments" aria-hidden="true"></i> Portfolio Chat</strong><small>Public room · shared across devices</small></div><button type="button" id="pcClose" class="pc-close" aria-label="Close chat">&times;</button></div>
-    <div class="pc-account"><span class="pc-account-text" id="pcAccount">Connecting…</span><span>Public chat — everyone can read</span></div>
+    <div class="pc-account"><span class="pc-account-text" id="pcAccount">Connecting…</span><div id="pcGoogleButton" class="pc-google-button" aria-label="Google sign-in for chat"><span>Loading Google sign-in…</span></div><button type="button" id="pcGoogleSignOut" hidden>Sign out</button><span class="pc-public-note">Public chat — everyone can read. Google sign-in is optional; your Google display name may appear on new messages.</span></div>
     <div class="pc-status" id="pcStatus" role="status" aria-live="polite">Connecting to chat service…</div>
     <div class="pc-main">
       <div class="pc-conversation">
@@ -4921,7 +4967,7 @@ run();
           <div id="pcEditBar" class="pc-editbar" hidden><span><i class="fa-solid fa-pen" aria-hidden="true"></i> Editing your message</span><button id="pcCancelEdit" type="button">Cancel</button></div>
           <div id="pcPreview" class="pc-preview" hidden><img id="pcPreviewImg" alt="Selected image preview" hidden/><i id="pcPreviewPdf" class="fa-solid fa-file-pdf" aria-hidden="true" hidden></i><span id="pcPreviewLabel"></span><button id="pcRemove" type="button" aria-label="Remove attachment">Remove</button></div>
           <div class="pc-compose-row"><input id="pcFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" hidden/><button type="button" id="pcAttach" class="pc-attach" aria-label="Attach image or PDF" title="Attach image or PDF (up to 10 MB)" disabled><i class="fa-solid fa-paperclip" aria-hidden="true"></i></button><textarea id="pcText" rows="2" maxlength="2000" placeholder="Type a message…" aria-label="Message" disabled></textarea><button type="submit" id="pcSend" class="pc-send" disabled><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send</button></div>
-          <p class="pc-note">Public: everyone can see messages and download attachments. Images are compressed; PDFs up to 10 MB. Edit/delete your own messages from this browser. Never share private information.</p>
+          <p class="pc-note">Public: everyone can see messages and download attachments. Images are compressed; PDFs up to 10 MB. Edit/delete your own messages: guests from their original browser; Google users from any device signed into the same account. Never share private information.</p>
         </form>
       </div>
     </div>
@@ -4935,8 +4981,49 @@ run();
 })();
 </script>
 
+<script>
+/* One Google Identity Services initialization for the two official Google buttons. */
+(() => {
+  const script = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+  const rating = document.getElementById('ratingGoogleButton');
+  const chat = document.getElementById('pcGoogleButton');
+  const dialog = document.getElementById('pcDialog');
+  let initialized = false;
+  const rendered = new WeakSet();
+  const options = {type:'standard', theme:'outline', size:'large', text:'signin_with', shape:'rectangular', logo_alignment:'left'};
+  function setup(){
+    const gis = window.google?.accounts?.id;
+    if (!gis || typeof window.handleGoogleLogin !== 'function') return;
+    try {
+      if(!initialized){
+        gis.initialize({client_id:'45864194532-e5kr4hputtnpi42p9cq0g1gleppooqot.apps.googleusercontent.com', auto_select:false, callback:response=>{
+          if(response.state==='portfolio-chat' || (!response.state && dialog.open)) {
+            if(typeof window.portfolioChatGoogleLogin==='function') window.portfolioChatGoogleLogin(response);
+            else document.getElementById('pcStatus').textContent='Chat is still loading. Please try signing in again.';
+          } else window.handleGoogleLogin(response);
+        }});
+        initialized=true;
+      }
+      for(const [target,state] of [[rating,'portfolio-rating'],[chat,'portfolio-chat']]){
+        if(!target || rendered.has(target) || target.hidden || target.getClientRects().length===0) continue;
+        target.replaceChildren();
+        gis.renderButton(target,{...options,state});
+        rendered.add(target);
+      }
+    } catch(error){console.error('Google button initialization failed',error);}
+  }
+  window.refreshPortfolioGoogleButtons=setup;
+  script?.addEventListener('load',setup);
+  script?.addEventListener('error',()=>{for(const target of [rating,chat])if(!rendered.has(target))target.textContent='Google sign-in unavailable. Reload to retry.';});
+  document.addEventListener('DOMContentLoaded',setup);
+  dialog.addEventListener('pc-open',setup);
+  const reviews=document.getElementById('reviews');
+  if(reviews)new MutationObserver(setup).observe(reviews,{attributes:true,attributeFilter:['class','style','hidden']});
+  setup();
+})();
+</script>
 <script type="module">
-/* Public real-time room. Automatic anonymous authentication protects message ownership. */
+/* Public room: guest identity is retained separately from optional verified Google identity. */
 const $=id=>document.getElementById(id);
 const dialog=$('pcDialog'), status=$('pcStatus'), list=$('pcMessages'), text=$('pcText'), file=$('pcFile');
 const ROOT='portfolioGlobalChatV1';
@@ -4952,19 +5039,20 @@ const CHAT_CONFIG={
 };
 const IMAGE_LIMIT=350000, PDF_LIMIT=10*1024*1024, PAGE=50;
 let user=null, connected=false, ready=false, busy=false, processing=false, imageData='', stopMessages=null, authEpoch=0, messageLimit=PAGE, messageReady=false, started=false;
-let app,auth,db,api;
+let app,auth,db,api,googleAuth,guestDb,googleDb,startPromise,stopConnected,selectedUid;
+let switching=false;
 let pdfFile=null,editing=null;
 function say(message,error=false){status.textContent=message;status.dataset.error=String(error);}
 function errorMessage(e){return e?.code||e?.message||'Unknown error';}
-function canSend(){return !!(ready&&connected&&user&&messageReady&&!busy&&!processing);}
+function canSend(){return !!(ready&&connected&&user&&messageReady&&!busy&&!processing&&!switching);}
 function controls(){
  const active=canSend();text.disabled=!active;$('pcAttach').disabled=!active||!!editing;
  $('pcSend').disabled=!active||(editing?(!text.value.trim()&&!editing.hasAttachment)||text.value.trim()===editing.original:(!text.value.trim()&&!imageData&&!pdfFile));
  $('pcSend').textContent=editing?'Save edit':'Send';$('pcEditBar').hidden=!editing;
- $('pcCancelEdit').disabled=busy;$('pcRemove').disabled=busy||processing;
+ $('pcCancelEdit').disabled=busy;$('pcRemove').disabled=busy||processing;$('pcGoogleSignOut').disabled=busy||processing||switching;
  list.querySelectorAll('[data-pc-mutate]').forEach(b=>b.disabled=!active);
 }
-function normalStatus(){if(!ready||busy||processing)return;say(connected?(messageReady?'Connected — global real-time chat.':'Loading global conversation…'):'Offline — reconnect to send.');}
+function normalStatus(){if(!ready||busy||processing||switching)return;say(connected?(messageReady?'Connected — global real-time chat.':'Loading global conversation…'):'Offline — reconnect to send.');}
 function empty(message){const p=document.createElement('p');p.className='pc-empty';p.textContent=message;list.replaceChildren(p);}
 function clearImage(){imageData='';pdfFile=null;file.value='';$('pcPreviewImg').removeAttribute('src');$('pcPreviewImg').hidden=true;$('pcPreviewPdf').hidden=true;$('pcPreviewLabel').textContent='';$('pcPreview').hidden=true;controls();}
 function resetDraft(){editing=null;text.value='';clearImage();}
@@ -4994,7 +5082,7 @@ function renderMessages(snapshot){
  const entries=[];snapshot.forEach(item=>entries.push([item.key,item.val()]));const nearBottom=list.scrollHeight-list.scrollTop-list.clientHeight<90;const previousHeight=list.scrollHeight;const frag=document.createDocumentFragment();
  if(entries.length>=messageLimit){const more=el('button','pc-older','Load earlier messages');more.type='button';more.onclick=()=>{messageLimit+=PAGE;subscribeMessages(true);};frag.append(more);}
  if(!entries.length)frag.append(el('p','pc-empty','Welcome! Start the global conversation with a message, image or PDF.'));
- for(const [key,m] of entries){if(!m||typeof m.sender!=='string')continue;const mine=m.sender===user?.uid;const bubble=el('div','pc-bubble'+(mine?' mine':''));bubble.append(el('span','pc-who',mine?'You':'Guest · '+m.sender.slice(0,8)));
+ for(const [key,m] of entries){if(!m||typeof m.sender!=='string')continue;const mine=m.sender===user?.uid;const bubble=el('div','pc-bubble'+(mine?' mine':''));bubble.append(el('span','pc-who',mine?'You':(typeof m.senderName==='string'&&m.senderName?m.senderName:'Guest · '+m.sender.slice(0,8))));
  if(typeof m.text==='string'&&m.text)bubble.append(el('p','',m.text));
  if(typeof m.image==='string'&&m.image.length<=IMAGE_LIMIT&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.image)){const img=el('img');img.src=m.image;img.alt='Image shared in chat';const link=el('a','pc-image-link','Save image');link.href=m.image;link.download='portfolio-chat-image.jpg';bubble.append(img,link);}
  if(validPDF(m)){const card=el('div','pc-pdf');const icon=el('i','fa-solid fa-file-pdf');icon.setAttribute('aria-hidden','true');const info=el('div','pc-pdf-info');info.append(el('strong','',m.pdfName),el('small','','PDF · '+readableSize(m.pdfSize)));const download=el('button','','Download PDF');download.type='button';download.onclick=()=>downloadPDF(key,m,download);card.append(icon,info,download);bubble.append(card);}
@@ -5004,9 +5092,63 @@ function renderMessages(snapshot){
  list.replaceChildren(frag);return {nearBottom,previousHeight};
 }
 function subscribeMessages(earlier=false){stopMessages?.();stopMessages=null;messageReady=false;controls();if(!user)return;const epoch=authEpoch;let first=true;stopMessages=api.onValue(api.query(api.ref(db,`${ROOT}/messages`),api.orderByKey(),api.limitToLast(messageLimit)),snap=>{if(epoch!==authEpoch)return;const {nearBottom,previousHeight}=renderMessages(snap);if(first&&earlier)list.scrollTop=Math.max(0,list.scrollHeight-previousHeight);else if(first||nearBottom)list.scrollTop=list.scrollHeight;first=false;messageReady=true;normalStatus();controls();},e=>{if(epoch!==authEpoch)return;messageReady=false;empty('Global chat unavailable.');say(`Chat read failed: ${errorMessage(e)}. Check Firebase chat rules.`,true);controls();});}
-function applyUser(next){++authEpoch;stopMessages?.();stopMessages=null;messageReady=false;user=next;ready=!!next;resetDraft();messageLimit=PAGE;if(!next){$('pcAccount').textContent='Connecting…';empty('Connecting…');controls();return;}$('pcAccount').textContent='Your guest ID: '+next.uid.slice(0,8);empty('Loading global messages…');subscribeMessages();normalStatus();controls();}
-async function start(){if(started)return;started=true;try{const base='https://www.gstatic.com/firebasejs/12.19.0/';const [a,b,c]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-database.js')]);api={...b,...c};app=a.getApps().find(x=>x.name==='portfolio-global-chat')||a.initializeApp(CHAT_CONFIG,'portfolio-global-chat');auth=b.getAuth(app);db=c.getDatabase(app);await b.setPersistence(auth,b.browserLocalPersistence);await auth.authStateReady();if(!auth.currentUser)await b.signInAnonymously(auth);b.onAuthStateChanged(auth,applyUser,e=>say(`Authentication failed: ${errorMessage(e)}`,true));c.onValue(c.ref(db,'.info/connected'),s=>{connected=s.val()===true;normalStatus();controls();});}catch(e){started=false;say(`Chat connection failed: ${errorMessage(e)}. Enable Anonymous authentication and reopen chat to retry.`,true);}}
-dialog.addEventListener('pc-open',start);if(dialog.open)start();
+function applyUser(next){
+ ++authEpoch;stopMessages?.();stopMessages=null;messageReady=false;user=next;ready=!!next;resetDraft();messageLimit=PAGE;
+ const signed=!!next&&!next.isAnonymous;
+ $('pcGoogleButton').hidden=signed;$('pcGoogleSignOut').hidden=!signed;
+ $('pcAccount').textContent=next?(signed?'Signed in as '+(next.displayName||'Google user'):'Your guest ID: '+next.uid.slice(0,8)):'Connecting…';
+ window.refreshPortfolioGoogleButtons?.();
+ if(!next){empty('Connecting…');controls();return;}
+ empty('Loading global messages…');subscribeMessages();normalStatus();controls();
+}
+function selectChatIdentity(){
+ const next=googleAuth.currentUser||auth.currentUser;
+ const nextDb=googleAuth.currentUser?googleDb:guestDb;
+ if(selectedUid===next?.uid&&db===nextDb&&user===next)return;
+ if(selectedUid===next?.uid&&db===nextDb&&!!user===!!next){user=next;return;}
+ stopConnected?.();stopConnected=null;connected=false;db=nextDb;selectedUid=next?.uid;
+ applyUser(next);
+ const selectedDb=db;
+ stopConnected=api.onValue(api.ref(db,'.info/connected'),snap=>{if(db!==selectedDb)return;connected=snap.val()===true;normalStatus();controls();});
+}
+async function start(){
+ if(startPromise)return startPromise;
+ startPromise=(async()=>{
+  const base='https://www.gstatic.com/firebasejs/12.19.0/';
+  const [a,b,c]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-database.js')]);api={...b,...c};
+  app=a.getApps().find(x=>x.name==='portfolio-global-chat')||a.initializeApp(CHAT_CONFIG,'portfolio-global-chat');
+  const googleApp=a.getApps().find(x=>x.name==='portfolio-google-chat')||a.initializeApp(CHAT_CONFIG,'portfolio-google-chat');
+  auth=b.getAuth(app);googleAuth=b.getAuth(googleApp);guestDb=c.getDatabase(app);googleDb=c.getDatabase(googleApp);
+  await Promise.all([b.setPersistence(auth,b.browserLocalPersistence),b.setPersistence(googleAuth,b.browserLocalPersistence)]);
+  await Promise.all([auth.authStateReady(),googleAuth.authStateReady()]);
+  if(!auth.currentUser&&!googleAuth.currentUser)await b.signInAnonymously(auth);
+  b.onAuthStateChanged(auth,selectChatIdentity,e=>say(`Guest authentication failed: ${errorMessage(e)}`,true));
+  b.onAuthStateChanged(googleAuth,selectChatIdentity,e=>say(`Google authentication failed: ${errorMessage(e)}`,true));
+  selectChatIdentity();started=true;
+ })().catch(e=>{startPromise=null;started=false;say(`Chat connection failed: ${errorMessage(e)}. Enable Anonymous authentication and reopen chat to retry.`,true);throw e;});
+ return startPromise;
+}
+window.portfolioChatGoogleLogin=async response=>{
+ if(switching||busy||processing)return;
+ if(!response?.credential){say('Google sign-in did not return a credential. Try again.',true);return;}
+ if(hasDraft()&&!confirm('Switch accounts and discard the current draft?'))return;
+ switching=true;controls();say('Signing in with Google…');
+ try{
+  await start();
+  await api.signInWithCredential(googleAuth,api.GoogleAuthProvider.credential(response.credential));
+  selectChatIdentity();switching=false;normalStatus();
+ }catch(e){switching=false;say(`Google sign-in failed: ${errorMessage(e)}. Check the Firebase Google provider and OAuth client configuration.`,true);}
+ finally{switching=false;controls();}
+};
+$('pcGoogleSignOut').onclick=async()=>{
+ if(switching||busy||processing||!googleAuth?.currentUser)return;
+ if(hasDraft()&&!confirm('Sign out and discard the current draft?'))return;
+ switching=true;controls();say('Returning to guest chat…');
+ try{if(!auth.currentUser)await api.signInAnonymously(auth);await api.signOut(googleAuth);window.google?.accounts?.id?.disableAutoSelect();selectChatIdentity();switching=false;normalStatus();}
+ catch(e){switching=false;say(`Sign-out failed: ${errorMessage(e)}`,true);}
+ finally{switching=false;controls();}
+};
+dialog.addEventListener('pc-open',()=>start().catch(()=>{}));if(dialog.open)start().catch(()=>{});
 text.addEventListener('input',controls);$('pcAttach').onclick=()=>file.click();$('pcRemove').onclick=clearImage;$('pcCancelEdit').onclick=()=>{resetDraft();text.focus();};
 async function compress(f){if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>15*1024*1024)throw Error('Choose a JPEG, PNG or WebP under 15 MB.');const url=URL.createObjectURL(f);try{const img=new Image();img.src=url;await img.decode();if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>60000000)throw Error('Image dimensions are too large.');const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');let scale=Math.min(1,1200/Math.max(img.naturalWidth,img.naturalHeight));for(let i=0;i<8;i++){canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);for(const q of [.82,.65,.48,.32]){const data=canvas.toDataURL('image/jpeg',q);if(data.startsWith('data:image/jpeg;base64,')&&data.length<=IMAGE_LIMIT)return data;}scale*=.75;}throw Error('Unable to compress image. Choose a smaller one.');}finally{URL.revokeObjectURL(url);}}
 file.onchange=async()=>{
@@ -5028,6 +5170,7 @@ $('pcForm').onsubmit=async e=>{
  if(edit){await api.update(api.ref(db,`${ROOT}/messages/${edit.key}`),{text:message,editedAt:api.serverTimestamp()});if(epoch===authEpoch){resetDraft();say('Message edited.');}return;}
  const key=api.push(api.ref(db,`${ROOT}/messages`)).key;
  const payload={sender,text:message,image,at:api.serverTimestamp()};
+ if(!user.isAnonymous){const claims=(await api.getIdTokenResult(user)).claims;const name=claims.name;if(typeof name==='string'&&name.length>0&&name.length<=100)payload.senderName=name;}
  if(pdf){
  say('Preparing PDF…');pdfEncoded=await encodePDF(pdf);if(pdfEncoded.length>13981016||!/^JVBERi[0-3]/.test(pdfEncoded))throw Error('Invalid PDF or size exceeded.');payload.pdfName=pdfName(pdf);payload.pdfSize=pdf.size;payload.pdfBackend='rtdb';
  }
